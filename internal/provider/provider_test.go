@@ -78,7 +78,7 @@ func app(t *testing.T) (string, map[string]string) {
 		answer(w, []obj{{"id": "7", "name": "Edge", "ssoGroup": nil, "certificateCount": 3, "members": []obj{{"id": "1", "displayName": "Kim", "viaGroup": false}}}})
 	})
 	mux.HandleFunc("/api/v1/integrations", func(w http.ResponseWriter, _ *http.Request) {
-		answer(w, []obj{{"id": "1", "kind": "akamai", "name": "Akamai", "enabled": true, "settings": obj{"host": "x"}, "syncing": false,
+		answer(w, []obj{{"id": "1", "kind": "akamai", "name": "Akamai", "enabled": true, "settings": obj{"host": "x"}, "syncing": false, "syncMinutes": 360, "nextSyncAt": when,
 			"lastSyncAt": when, "lastSuccessAt": nil, "problem": "Access denied", "certificateCount": 1, "domainCount": 0}})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
@@ -145,6 +145,7 @@ func TestDataSources(t *testing.T) {
 			is("teams.all", "teams.0.members.0.display_name", "Kim"),
 			is("integrations.all", "integrations.0.settings.host", "x"),
 			is("integrations.all", "integrations.0.problem", "Access denied"),
+			is("integrations.all", "integrations.0.sync_minutes", "360"),
 			is("certificate.by_id", "sha256", fingerprint),
 			is("certificate.by_id", "sightings.0.location", "www.example.com:443"),
 			is("certificate.by_fingerprint", "id", "500"),

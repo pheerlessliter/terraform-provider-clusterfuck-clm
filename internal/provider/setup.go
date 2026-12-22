@@ -344,6 +344,7 @@ type integrationState struct {
 	Kind           types.String `tfsdk:"kind"`
 	Name           types.String `tfsdk:"name"`
 	Enabled        types.Bool   `tfsdk:"enabled"`
+	SyncMinutes    types.Int64  `tfsdk:"sync_minutes"`
 	Settings       types.Map    `tfsdk:"settings"`
 	Secrets        types.Map    `tfsdk:"secrets_wo"`
 	SecretsVersion types.Int64  `tfsdk:"secrets_wo_version"`
@@ -353,8 +354,11 @@ func integrationResource() resource.Resource {
 	// all joins the settings with the secrets, which only config has.
 	all := func(ctx context.Context, config, now *integrationState, secret bool) (map[string]string, error) {
 		out := map[string]string{}
-		if diags := now.Settings.ElementsAs(ctx, &out, false); diags.HasError() {
-			return nil, errors.New(diags[0].Detail())
+		// Reading a null map would make out nil.
+		if !now.Settings.IsNull() {
+			if diags := now.Settings.ElementsAs(ctx, &out, false); diags.HasError() {
+				return nil, errors.New(diags[0].Detail())
+			}
 		}
 		if secret && !config.Secrets.IsNull() {
 			secrets := map[string]string{}
@@ -375,6 +379,8 @@ func integrationResource() resource.Resource {
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"name":    schema.StringAttribute{Required: true, Validators: []validator.String{trimmed}, MarkdownDescription: "Name of the integration."},
 			"enabled": schema.BoolAttribute{Optional: true, Computed: true, Default: booldefault.StaticBool(true), MarkdownDescription: "Whether it syncs. Defaults to true. A new one always starts with a sync."},
+			"sync_minutes": schema.Int64Attribute{Optional: true, Validators: []validator.Int64{int64validator.Between(5, 43200)},
+				MarkdownDescription: "Minutes between syncs, or between messages if it sends alerts. From 5 to 43200, which is 30 days. The app decides if left out."},
 			"settings": schema.MapAttribute{Optional: true, ElementType: types.StringType,
 				MarkdownDescription: "Settings that are not secret. Those that you leave out get their default, and are not watched for changes made in the app."},
 			"secrets_wo": schema.MapAttribute{Optional: true, WriteOnly: true, Sensitive: true, ElementType: types.StringType,
@@ -387,7 +393,7 @@ func integrationResource() resource.Resource {
 				return err
 			}
 			var a integration
-			if err := c.do(ctx, http.MethodPost, "/integrations", map[string]any{"kind": now.Kind.ValueString(), "name": now.Name.ValueString(), "settings": in}, &a); err != nil {
+			if err := c.do(ctx, http.MethodPost, "/integrations", map[string]any{"kind": now.Kind.ValueString(), "name": now.Name.ValueString(), "settings": in, "syncMinutes": now.SyncMinutes.ValueInt64Pointer()}, &a); err != nil {
 				return err
 			}
 			now.ID = types.StringValue(a.ID)
@@ -398,7 +404,7 @@ func integrationResource() resource.Resource {
 			if in, err = all(ctx, config, now, false); err != nil {
 				return err
 			}
-			if err := c.do(ctx, http.MethodPut, "/integrations/"+url.PathEscape(a.ID), map[string]any{"name": a.Name, "enabled": false, "settings": in}, nil); err != nil {
+			if err := c.do(ctx, http.MethodPut, "/integrations/"+url.PathEscape(a.ID), map[string]any{"name": a.Name, "enabled": false, "settings": in, "syncMinutes": now.SyncMinutes.ValueInt64Pointer()}, nil); err != nil {
 				now.Enabled = types.BoolValue(true)
 				return &warning{"The integration is still on", "It was created, but could not be turned off: " + err.Error() + ". The next apply tries again."}
 			}
@@ -410,7 +416,7 @@ func integrationResource() resource.Resource {
 				return err
 			}
 			return c.do(ctx, http.MethodPut, "/integrations/"+url.PathEscape(now.ID.ValueString()),
-				map[string]any{"name": now.Name.ValueString(), "enabled": now.Enabled.ValueBool(), "settings": in}, nil)
+				map[string]any{"name": now.Name.ValueString(), "enabled": now.Enabled.ValueBool(), "settings": in, "syncMinutes": now.SyncMinutes.ValueInt64Pointer()}, nil)
 		},
 		read: func(ctx context.Context, c *client, now *integrationState) error {
 			var found []integration
@@ -440,6 +446,7 @@ func integrationResource() resource.Resource {
 					now.Settings = types.MapValueMust(types.StringType, changed)
 				}
 				now.Kind, now.Name, now.Enabled = types.StringValue(a.Kind), types.StringValue(a.Name), types.BoolValue(a.Enabled)
+				now.SyncMinutes = types.Int64PointerValue(a.SyncMinutes)
 				return nil
 			}
 			return notThere("integration")
