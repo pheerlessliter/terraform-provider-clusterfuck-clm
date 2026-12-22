@@ -282,6 +282,15 @@ func TestIntegration(t *testing.T) {
 			return nil
 		}
 	}
+	interval := func(want any) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			if got := s.things["integrations"][0]["syncMinutes"]; got != want {
+				return fmt.Errorf("syncs every %v minutes", got)
+			}
+			return nil
+		}
+	}
+	run(t, resource.TestStep{Config: strings.Replace(config("a", "x", 1, true), "settings ", "sync_minutes = 4\nsettings ", 1), ExpectError: regexp.MustCompile(`between 5 and\s+43200`)})
 	run(t,
 		resource.TestStep{Config: config("a", "hunter1", 1, false), Check: resource.ComposeAggregateTestCheckFunc(secret("hunter1"), is("integration.x", "settings.%", "1"),
 			func(*terraform.State) error {
@@ -300,9 +309,25 @@ func TestIntegration(t *testing.T) {
 				}
 				return nil
 			}},
+		// So is an interval that was set in the app, or that goes back to the default.
+		resource.TestStep{PreConfig: s.edit(func() { s.things["integrations"][0]["syncMinutes"] = 5 }), Config: config("b", "hunter2", 2, true), Check: interval(nil)},
+		resource.TestStep{Config: strings.Replace(config("b", "hunter2", 2, true), "settings ", "sync_minutes = 1440\nsettings ", 1),
+			Check: resource.ComposeAggregateTestCheckFunc(interval(1440.0), is("integration.x", "sync_minutes", "1440"))},
 		resource.TestStep{ResourceName: "clm_integration.x", ImportState: true, ImportStateVerify: true,
 			ImportStateVerifyIgnore: []string{"secrets_wo_version", "settings"}},
 	)
+}
+
+func TestIntegrationWithOnlySecrets(t *testing.T) {
+	s := keep(t)
+	run(t, resource.TestStep{Config: `resource "clm_integration" "x" {
+		kind       = "cloudflare"
+		name       = "Cloudflare"
+		secrets_wo = { token = "hunter" }
+	}`, Check: resource.TestCheckNoResourceAttr("clm_integration.x", "settings.%")})
+	if s.secrets["token"] != "hunter" {
+		t.Errorf("the secret is %v", s.secrets["token"])
+	}
 }
 
 func TestCertificate(t *testing.T) {

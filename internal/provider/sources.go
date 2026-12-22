@@ -252,6 +252,8 @@ type integration struct {
 	Name             string            `json:"name" tfsdk:"name"`
 	Enabled          bool              `json:"enabled" tfsdk:"enabled"`
 	Settings         map[string]string `json:"settings" tfsdk:"settings"`
+	SyncMinutes      *int64            `json:"syncMinutes" tfsdk:"sync_minutes"`
+	NextSyncAt       *string           `json:"nextSyncAt" tfsdk:"next_sync_at"`
 	LastSyncAt       *string           `json:"lastSyncAt" tfsdk:"last_sync_at"`
 	LastSuccessAt    *string           `json:"lastSuccessAt" tfsdk:"last_success_at"`
 	Problem          *string           `json:"problem" tfsdk:"problem"`
@@ -270,6 +272,8 @@ func integrations() datasource.DataSource {
 			"name":              text("Name of the integration."),
 			"enabled":           yes("Whether it syncs."),
 			"settings":          schema.MapAttribute{Computed: true, ElementType: types.StringType, MarkdownDescription: "Settings that are not secret. The API never returns secrets."},
+			"sync_minutes":      number("Minutes between syncs. Null for the default of the app."),
+			"next_sync_at":      text("When it syncs next. Null if it is turned off." + instant),
 			"last_sync_at":      text("When it last synced." + instant),
 			"last_success_at":   text("When a sync last worked." + instant),
 			"problem":           text("What went wrong in the last sync. Null if nothing did."),
