@@ -26,7 +26,7 @@ func (p *clm) Metadata(_ context.Context, _ provider.MetadataRequest, resp *prov
 
 func (p *clm) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "Reads the certificate inventory of ClusterFuck CLM.",
+		MarkdownDescription: "Reads the certificate inventory of ClusterFuck CLM, requests certificates and manages its setup.",
 		Attributes: map[string]schema.Attribute{
 			"url": schema.StringAttribute{
 				Optional:            true,
@@ -35,7 +35,7 @@ func (p *clm) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider
 			"token": schema.StringAttribute{
 				Optional:            true,
 				Sensitive:           true,
-				MarkdownDescription: "API token. The viewer role is enough. Defaults to `CLM_TOKEN`, which keeps it out of your files.",
+				MarkdownDescription: "API token. The viewer role is enough for data sources. Defaults to `CLM_TOKEN`, which keeps it out of your files.",
 			},
 		},
 	}
@@ -69,14 +69,17 @@ func (p *clm) Configure(ctx context.Context, req provider.ConfigureRequest, resp
 		resp.Diagnostics.AddAttributeError(path.Root("url"), "The url is not valid", err.Error())
 		return
 	}
-	resp.DataSourceData = c
+	resp.DataSourceData, resp.ResourceData = c, c
 }
 
 func (p *clm) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		func() datasource.DataSource { return &certificateSource{} },
+		func() datasource.DataSource { return &profilesSource{} },
 		certificates, locations, deployments, domains, teams, integrations,
 	}
 }
 
-func (p *clm) Resources(context.Context) []func() resource.Resource { return nil }
+func (p *clm) Resources(context.Context) []func() resource.Resource {
+	return []func() resource.Resource{teamResource, workflowResource, locationResource, integrationResource, certificateResource}
+}

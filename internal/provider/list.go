@@ -44,7 +44,7 @@ func (l *list[T]) Schema(_ context.Context, _ datasource.SchemaRequest, resp *da
 }
 
 func (l *list[T]) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	l.client = configured(req, &resp.Diagnostics)
+	l.client = configured(req.ProviderData, &resp.Diagnostics)
 }
 
 func (l *list[T]) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
@@ -82,13 +82,13 @@ func (l *list[T]) Read(ctx context.Context, req datasource.ReadRequest, resp *da
 }
 
 // configured returns nil while Terraform only validates.
-func configured(req datasource.ConfigureRequest, diags *diag.Diagnostics) *client {
-	if req.ProviderData == nil {
+func configured(data any, diags *diag.Diagnostics) *client {
+	if data == nil {
 		return nil
 	}
-	c, ok := req.ProviderData.(*client)
+	c, ok := data.(*client)
 	if !ok {
-		diags.AddError("Provider bug", fmt.Sprintf("Unexpected provider data %T", req.ProviderData))
+		diags.AddError("Provider bug", fmt.Sprintf("Unexpected provider data %T", data))
 	}
 	return c
 }
