@@ -63,7 +63,7 @@ func (*certificateSource) ConfigValidators(context.Context) []datasource.ConfigV
 }
 
 func (s *certificateSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
-	s.client = configured(req, &resp.Diagnostics)
+	s.client = configured(req.ProviderData, &resp.Diagnostics)
 }
 
 func (s *certificateSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
