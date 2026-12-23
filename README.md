@@ -10,6 +10,7 @@ requests certificates, and manages teams, workflows, hostnames and integrations.
 | `clm_locations` | Hostnames that the app checks | `search`, `problem` |
 | `clm_deployments` | Where Akamai, Cloudflare, Netlify and AWS serve certificates, and how their renewals are going | `search`, `problem` |
 | `clm_domains` | Domain validations, and who hosts each domain's DNS | `search`, `status` |
+| `clm_zones` | DNS zones in the connected systems, and whether the world uses them | `search`, `status` |
 | `clm_teams` | Teams that own certificates | |
 | `clm_integrations` | Connected systems and their last sync | |
 | `clm_profiles` | What can be requested from a CA | `integration_id` (required) |

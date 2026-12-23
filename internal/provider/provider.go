@@ -76,7 +76,7 @@ func (p *clm) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		func() datasource.DataSource { return &certificateSource{} },
 		func() datasource.DataSource { return &profilesSource{} },
-		certificates, locations, deployments, domains, teams, integrations,
+		certificates, locations, deployments, domains, zones, teams, integrations,
 	}
 }
 
