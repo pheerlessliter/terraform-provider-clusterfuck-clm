@@ -50,6 +50,11 @@ func app(t *testing.T) (string, map[string]string) {
 			"dns": obj{"zone": "example.com", "provider": "Route 53", "nameservers": []string{"ns1.example."}, "integration": nil, "place": nil}},
 		{"id": "2", "name": "example.net", "integration": "HydrantID", "status": "pending", "method": "dns", "validUntil": nil, "dns": nil},
 	}
+	lists["zones"] = []obj{
+		{"id": "1", "name": "old.example", "integration": "MarkMonitor", "place": "", "status": "undelegated", "nameservers": []string{},
+			"public": obj{"nameservers": []string{}, "provider": "", "checkedAt": when}},
+		{"id": "2", "name": "new.example", "integration": "NS1", "place": "", "status": "unknown", "nameservers": []string{"dns1.p01.nsone.net"}, "public": nil},
+	}
 	mux := http.NewServeMux()
 	answer := func(w http.ResponseWriter, v any) { json.NewEncoder(w).Encode(v) }
 	for name, items := range lists {
@@ -125,6 +130,7 @@ func TestDataSources(t *testing.T) {
 				problem = false
 			}
 			data "clm_domains" "ending" { status = "expiring" }
+			data "clm_zones" "undelegated" { status = "undelegated" }
 			data "clm_teams" "all" {}
 			data "clm_integrations" "all" {}
 			data "clm_certificate" "by_id" { id = "500" }
@@ -142,6 +148,9 @@ func TestDataSources(t *testing.T) {
 			null("deployments.bad", "deployments.0.renewal.starts_at"),
 			is("domains.ending", "domains.0.dns.provider", "Route 53"),
 			null("domains.ending", "domains.1.dns.provider"),
+			is("zones.undelegated", "zones.0.integration", "MarkMonitor"),
+			is("zones.undelegated", "zones.0.public.nameservers.#", "0"),
+			null("zones.undelegated", "zones.1.public.checked_at"),
 			is("teams.all", "teams.0.members.0.display_name", "Kim"),
 			is("integrations.all", "integrations.0.settings.host", "x"),
 			is("integrations.all", "integrations.0.problem", "Access denied"),
@@ -152,7 +161,7 @@ func TestDataSources(t *testing.T) {
 			is("certificate.by_fingerprint", "pem", "PEM"),
 		),
 	})
-	if seen["locations"] != "problem=true" || seen["deployments"] != "q=www" || seen["domains"] != "status=expiring" {
+	if seen["locations"] != "problem=true" || seen["deployments"] != "q=www" || seen["domains"] != "status=expiring" || seen["zones"] != "status=undelegated" {
 		t.Errorf("filters did not reach the API: %v", seen)
 	}
 	run(t, resource.TestStep{Config: `data "clm_certificates" "mine" {

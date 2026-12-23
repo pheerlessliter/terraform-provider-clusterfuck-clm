@@ -216,6 +216,47 @@ func domains() datasource.DataSource {
 	}
 }
 
+type zone struct {
+	ID          string      `json:"id" tfsdk:"id"`
+	Name        string      `json:"name" tfsdk:"name"`
+	Integration string      `json:"integration" tfsdk:"integration"`
+	Place       string      `json:"place" tfsdk:"place"`
+	Status      string      `json:"status" tfsdk:"status"`
+	Nameservers []string    `json:"nameservers" tfsdk:"nameservers"`
+	Public      *zonePublic `json:"public" tfsdk:"public"`
+}
+
+type zonePublic struct {
+	Nameservers []string `json:"nameservers" tfsdk:"nameservers"`
+	Provider    string   `json:"provider" tfsdk:"provider"`
+	CheckedAt   string   `json:"checkedAt" tfsdk:"checked_at"`
+}
+
+func zones() datasource.DataSource {
+	return &list[zone]{
+		name:        "zones",
+		description: "Public DNS zones in the connected systems, undelegated ones first. Several systems can have a zone of the same name.",
+		filters: []filter{
+			search("Part of the zone, the integration, the place in it, or who runs the public nameservers."),
+			status("Only zones with this status: `in_use`, `undelegated` (no nameservers are set for the name), "+
+				"`elsewhere` (the name has other nameservers) or `unknown`.", "in_use", "undelegated", "elsewhere", "unknown"),
+		},
+		item: attributes{
+			"id":          text("ID in ClusterFuck CLM."),
+			"name":        text("The zone."),
+			"integration": text("Name of the integration that has the zone."),
+			"place":       text("Where in that system, such as the AWS account. Empty if it has only one place."),
+			"status":      text("`in_use`, `undelegated`, `elsewhere` or `unknown`."),
+			"nameservers": texts("What the system gave the zone. Empty if it does not say."),
+			"public": one("What the public DNS says about the name. Null until it has been looked up.", attributes{
+				"nameservers": texts("Its nameservers. Empty if it is undelegated."),
+				"provider":    text("Who runs them, such as `Route 53`."),
+				"checked_at":  text("When this was looked up." + instant),
+			}),
+		},
+	}
+}
+
 type team struct {
 	ID               string   `json:"id" tfsdk:"id"`
 	Name             string   `json:"name" tfsdk:"name"`
